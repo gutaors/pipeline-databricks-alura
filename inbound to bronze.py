@@ -378,4 +378,209 @@ len(df_silver.columns)
 
 # COMMAND ----------
 
+# MAGIC %md
+# MAGIC # GOLD, feito pelo chatgpt, já que o curso não tem
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC Para um dataset de anúncios imobiliários, a camada Gold normalmente não guarda o dado detalhado linha a linha. Ela guarda dados prontos para análise, agregados e com métricas de negócio.
+# MAGIC
+# MAGIC Como você está seguindo a sequência Inbound → Bronze → Silver → Gold, uma boa Gold seria:
+
+# COMMAND ----------
+
+from pyspark.sql.functions import count, avg
+
+path_silver = "/Volumes/inbound/bronze/raw/silver/imoveis"
+
+df_silver = (
+    spark.read
+    .format("delta")
+    .load(path_silver)
+)
+
+df_gold_cidade = (
+    df_silver
+    .groupBy("cidade")
+    .agg(
+        count("*").alias("qtd_imoveis")
+    )
+)
+
+display(df_gold_cidade)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC salvar
+
+# COMMAND ----------
+
+#salvar
+
+(
+    df_gold_cidade.write
+    .format("delta")
+    .mode("overwrite")
+    .save(
+        "/Volumes/inbound/bronze/raw/gold/imoveis_por_cidade"
+    )
+)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC imóveis por bairro
+
+# COMMAND ----------
+
+#imóveis por bairro
+from pyspark.sql.functions import count
+
+df_gold_bairro = (
+    df_silver
+    .groupBy(
+        "cidade",
+        "bairro"
+    )
+    .agg(
+        count("*").alias("qtd_imoveis")
+    )
+)
+
+display(df_gold_bairro)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC salvar
+
+# COMMAND ----------
+
+(
+    df_gold_bairro.write
+    .format("delta")
+    .mode("overwrite")
+    .save(
+        "/Volumes/inbound/bronze/raw/gold/imoveis_por_bairro"
+    )
+)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC Distribuição por número de banheiros
+
+# COMMAND ----------
+
+from pyspark.sql.functions import count
+
+df_gold_banheiros = (
+    df_silver
+    .groupBy("banheiros")
+    .agg(
+        count("*").alias("qtd_imoveis")
+    )
+    .orderBy("banheiros")
+)
+
+display(df_gold_banheiros)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC salvar
+
+# COMMAND ----------
+
+(
+    df_gold_banheiros.write
+    .format("delta")
+    .mode("overwrite")
+    .save(
+        "/Volumes/inbound/bronze/raw/gold/imoveis_por_banheiros"
+    )
+)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC Estatísticas de área útil
+
+# COMMAND ----------
+
+from pyspark.sql.functions import (
+    avg,
+    min,
+    max
+)
+
+df_gold_area = (
+    df_silver
+    .groupBy("cidade")
+    .agg(
+        avg("area_util").alias("area_media"),
+        min("area_util").alias("area_minima"),
+        max("area_util").alias("area_maxima")
+    )
+)
+
+display(df_gold_area)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC Dataset analítico principal
+
+# COMMAND ----------
+
+df_gold_analitico = (
+    df_silver
+    .select(
+        "id",
+        "cidade",
+        "bairro",
+        "estado",
+        "cep",
+        "area_util",
+        "area_total",
+        "banheiros",
+        "andar"
+    )
+)
+
+display(df_gold_analitico)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC salvar
+
+# COMMAND ----------
+
+(
+    df_gold_analitico.write
+    .format("delta")
+    .mode("overwrite")
+    .save(
+        "/Volumes/inbound/bronze/raw/gold/imoveis_analitico"
+    )
+)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC Verificar as Gold criadas
+
+# COMMAND ----------
+
+display(
+    dbutils.fs.ls(
+        "/Volumes/inbound/bronze/raw/gold"
+    )
+)
+
+# COMMAND ----------
+
 
